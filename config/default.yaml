@@ -1,0 +1,85 @@
+# Default pipeline configuration.
+#
+# Every parameter that changes a result lives here rather than in the code, so
+# a run can be reproduced from this file plus the git commit recorded in the
+# run manifest. Override any value with `--config my_config.yaml`.
+
+seed: 42
+
+data:
+  # ChEMBL target to pull bioactivity data for.
+  # CHEMBL379  = Hepatitis C virus (organism-level assays, the larger dataset)
+  # CHEMBL5375 = HCV NS5B RNA-dependent RNA polymerase (single protein)
+  target_chembl_id: CHEMBL379
+  # Activity endpoints to keep. EC50/IC50 are the usual potency readouts.
+  activity_types: [EC50, IC50]
+  # Only '=' relations give a usable regression label; '>' and '<' are censored.
+  standard_relation: "="
+  standard_units: nM
+  # Cap on records pulled from the API (null = no cap).
+  max_records: 4000
+  raw_path: data/raw/chembl_activities.csv
+
+standardise:
+  # Keep only the largest covalent fragment (strips salts and solvates).
+  keep_largest_fragment: true
+  # Neutralise charges so that e.g. a carboxylate and its acid give one record.
+  neutralise: true
+  # Canonical tautomer. Slow on large sets; off by default.
+  canonical_tautomer: false
+  # Discard molecules outside this heavy-atom range (fragments / oversized).
+  min_heavy_atoms: 8
+  max_heavy_atoms: 70
+  # Allowed elements. Anything else (metals, boron, exotic halogens) is dropped.
+  allowed_elements: [H, B, C, N, O, F, P, S, Cl, Br, I, Se]
+  # Aggregate repeated measurements of the same structure.
+  duplicate_policy: median      # median | mean | max | first
+  # Drop a structure whose replicate pActivity values disagree by more than this.
+  max_duplicate_spread: 1.0
+  processed_path: data/processed/standardised.csv
+
+features:
+  # Physicochemical / ADMET-relevant RDKit descriptors.
+  use_descriptors: true
+  # Morgan (ECFP-like) circular fingerprint.
+  use_fingerprint: true
+  fingerprint_radius: 2
+  fingerprint_bits: 2048
+  # Drop descriptor columns that are constant or near-constant.
+  variance_threshold: 1.0e-8
+  features_path: data/processed/features.parquet
+
+split:
+  # 'scaffold' groups molecules by Bemis-Murcko scaffold so that no scaffold
+  # appears in both train and test. This is the honest estimate of how the
+  # model behaves on new chemistry; 'random' flatters it.
+  strategy: scaffold            # scaffold | random
+  test_size: 0.2
+  n_cv_folds: 5
+
+model:
+  task: regression              # regression | classification
+  # Label for regression: pActivity = -log10(molar activity).
+  target_column: p_activity
+  # Threshold used when task == classification (pActivity >= cutoff is active).
+  active_cutoff: 6.0
+  # Candidates compared by cross-validation; the best by primary_metric wins.
+  candidates: [ridge, random_forest, gradient_boosting]
+  primary_metric: rmse          # regression: rmse | mae | r2 | spearman
+                                # classification: roc_auc | f1 | accuracy
+  model_dir: models
+
+prioritise:
+  # Drug-likeness gates applied before ranking. A compound that fails a gate is
+  # kept in the output but flagged, so nothing silently disappears.
+  max_lipinski_violations: 1
+  min_qed: 0.4
+  require_no_pains: true
+  # How many compounds to report.
+  top_n: 50
+  output_path: results/prioritised_compounds.csv
+
+report:
+  results_dir: results
+  figures_dir: results/figures
+  manifest_path: results/run_manifest.json
