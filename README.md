@@ -21,12 +21,20 @@ Run on 4,000 ChEMBL EC50/IC50 records for CHEMBL379, curated to **2,647 unique
 structures** across **1,114 Bemis–Murcko scaffolds**, split by scaffold into
 2,118 training and 529 held-out compounds.
 
+![Activity distribution](results/figures/activity_distribution.png)
+
+The label spans six orders of magnitude in potency, centred near 1 µM, with a
+thin tail of nanomolar compounds — so the model has little data where it
+matters most.
+
 | Model | CV RMSE | CV MAE | CV R² | CV Spearman |
 |---|---|---|---|---|
 | **Random forest** | **0.689** | **0.522** | **0.616** | **0.788** |
 | Gradient boosting | 0.715 | 0.546 | 0.586 | 0.766 |
 | Ridge | 1.568 | 1.093 | −0.990 | 0.536 |
 | Mean baseline | 1.113 | 0.930 | −0.002 | −0.068 |
+
+![Cross-validated RMSE by model](results/figures/model_comparison.png)
 
 Random forest on the held-out set, scored once: **RMSE 0.710, MAE 0.577,
 R² 0.602, Spearman 0.795** on the pActivity scale.
@@ -187,6 +195,10 @@ results/                     metrics, predictions, shortlist, figures, manifest
 | `results/feature_importances.csv` | top features by importance |
 | `results/run_manifest.json` | provenance for every stage |
 | `results/figures/` | five figures at 300 dpi |
+
+The figures and metric files above are committed, so the results are visible
+without running anything. `results/predictions.csv` and the serialised model
+are regenerable and stay untracked.
 
 ## Testing
 

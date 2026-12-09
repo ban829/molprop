@@ -1,0 +1,240 @@
+{
+  "runs": [
+    {
+      "started_at": "2026-12-08T15:04:48+00:00",
+      "environment": {
+        "python": "3.13.18",
+        "platform": "Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39",
+        "packages": {
+          "rdkit": "2026.9.3",
+          "pandas": "3.0.5",
+          "numpy": "2.5.3",
+          "scikit-learn": "1.9.1",
+          "scipy": "1.18.1",
+          "matplotlib": "3.11.2",
+          "PyYAML": "6.0.3"
+        },
+        "git_commit": null
+      },
+      "config": {
+        "seed": 42,
+        "data": {
+          "target_chembl_id": "CHEMBL379",
+          "activity_types": [
+            "EC50",
+            "IC50"
+          ],
+          "standard_relation": "=",
+          "standard_units": "nM",
+          "max_records": 4000,
+          "raw_path": "data/raw/chembl_activities.csv"
+        },
+        "standardise": {
+          "keep_largest_fragment": true,
+          "neutralise": true,
+          "canonical_tautomer": false,
+          "min_heavy_atoms": 8,
+          "max_heavy_atoms": 70,
+          "allowed_elements": [
+            "H",
+            "B",
+            "C",
+            "N",
+            "O",
+            "F",
+            "P",
+            "S",
+            "Cl",
+            "Br",
+            "I",
+            "Se"
+          ],
+          "duplicate_policy": "median",
+          "max_duplicate_spread": 1.0,
+          "processed_path": "data/processed/standardised.csv"
+        },
+        "features": {
+          "use_descriptors": true,
+          "use_fingerprint": true,
+          "fingerprint_radius": 2,
+          "fingerprint_bits": 2048,
+          "variance_threshold": 1e-08,
+          "features_path": "data/processed/features.parquet"
+        },
+        "split": {
+          "strategy": "scaffold",
+          "test_size": 0.2,
+          "n_cv_folds": 5
+        },
+        "model": {
+          "task": "regression",
+          "target_column": "p_activity",
+          "active_cutoff": 6.0,
+          "candidates": [
+            "ridge",
+            "random_forest",
+            "gradient_boosting"
+          ],
+          "primary_metric": "rmse",
+          "model_dir": "models"
+        },
+        "prioritise": {
+          "max_lipinski_violations": 1,
+          "min_qed": 0.4,
+          "require_no_pains": true,
+          "top_n": 50,
+          "output_path": "results/prioritised_compounds.csv"
+        },
+        "report": {
+          "results_dir": "results",
+          "figures_dir": "results/figures",
+          "manifest_path": "results/run_manifest.json"
+        }
+      },
+      "stages": [
+        {
+          "stage": "fetch",
+          "finished_at": "2026-12-08T15:05:21+00:00",
+          "inputs": [],
+          "outputs": [
+            {
+              "path": "data/raw/chembl_activities.csv",
+              "sha256": "decd3805b8cc18ed7cda83bce916f66f0be19c502eaeaf6499b167848b1ce449"
+            }
+          ],
+          "metrics": {
+            "n_raw_records": 4000,
+            "target": "CHEMBL379"
+          },
+          "notes": "ChEMBL REST API, endpoints ['EC50', 'IC50']"
+        },
+        {
+          "stage": "standardise",
+          "finished_at": "2026-12-08T15:05:27+00:00",
+          "inputs": [
+            {
+              "path": "data/raw/chembl_activities.csv",
+              "sha256": "decd3805b8cc18ed7cda83bce916f66f0be19c502eaeaf6499b167848b1ce449"
+            }
+          ],
+          "outputs": [
+            {
+              "path": "data/processed/standardised.csv",
+              "sha256": "19fa511499a76b82f63ef7a3e30a3da09d406b24a062e6038d3b39c87a13f344"
+            }
+          ],
+          "metrics": {
+            "n_input": 4000,
+            "n_unparseable": 0,
+            "n_disallowed_elements": 13,
+            "n_size_filtered": 97,
+            "n_suspect_value": 52,
+            "n_missing_label": 0,
+            "n_inconsistent_duplicates": 133,
+            "n_unique_structures": 2647,
+            "notes": [
+              "deduplicated on inchikey with policy 'median'"
+            ]
+          },
+          "notes": "RDKit: largest fragment, uncharge, normalise, InChIKey dedup"
+        },
+        {
+          "stage": "featurise",
+          "finished_at": "2026-12-08T15:05:48+00:00",
+          "inputs": [
+            {
+              "path": "data/processed/standardised.csv",
+              "sha256": "19fa511499a76b82f63ef7a3e30a3da09d406b24a062e6038d3b39c87a13f344"
+            }
+          ],
+          "outputs": [
+            {
+              "path": "data/processed/features.csv",
+              "sha256": "afbd383a825632af92095209a5d5f941087db7b4387e4e19b35e1e8b68aeab23"
+            }
+          ],
+          "metrics": {
+            "n_compounds": 2647,
+            "n_features": 2072,
+            "n_scaffolds": 1111
+          },
+          "notes": "RDKit descriptors + Morgan fingerprint"
+        },
+        {
+          "stage": "train",
+          "finished_at": "2026-12-08T15:07:31+00:00",
+          "inputs": [
+            {
+              "path": "data/processed/features.csv",
+              "sha256": "afbd383a825632af92095209a5d5f941087db7b4387e4e19b35e1e8b68aeab23"
+            }
+          ],
+          "outputs": [
+            {
+              "path": "models/best_model.joblib",
+              "sha256": "5ecaeb25ea63593c5369016c19cd03776096609d4d654891f9ae51279da1591e"
+            },
+            {
+              "path": "results/model_comparison.csv",
+              "sha256": "3532018561975a3143bdfe9b8ec498432ede5fbc807015461fde33e97990624a"
+            },
+            {
+              "path": "results/predictions.csv",
+              "sha256": "d83b4ab0c2cbd286cd9f694ab4a8c75da4065b99d52f578c21f365ae3060022d"
+            }
+          ],
+          "metrics": {
+            "selected_model": "random_forest",
+            "primary_metric": "rmse",
+            "cv": {
+              "rmse": 0.6888,
+              "mae": 0.5223,
+              "r2": 0.6162,
+              "spearman": 0.7882
+            },
+            "holdout": {
+              "rmse": 0.7097,
+              "mae": 0.5771,
+              "r2": 0.6016,
+              "spearman": 0.7945
+            },
+            "n_train": 2118,
+            "n_test": 529,
+            "n_features": 2072,
+            "split_strategy": "scaffold"
+          },
+          "notes": "candidates compared by grouped CV on train; hold-out scored once"
+        },
+        {
+          "stage": "prioritise",
+          "finished_at": "2026-12-08T15:07:33+00:00",
+          "inputs": [
+            {
+              "path": "results/predictions.csv",
+              "sha256": "d83b4ab0c2cbd286cd9f694ab4a8c75da4065b99d52f578c21f365ae3060022d"
+            },
+            {
+              "path": "data/processed/features.csv",
+              "sha256": "afbd383a825632af92095209a5d5f941087db7b4387e4e19b35e1e8b68aeab23"
+            }
+          ],
+          "outputs": [
+            {
+              "path": "results/prioritised_compounds.csv",
+              "sha256": "4dd7090abbe84d2ec5dbdc686b8ecaa57a4c6352bc06a936e0b2e6badd15ac4b"
+            }
+          ],
+          "metrics": {
+            "n_compounds": 50,
+            "n_passing_gates": 50,
+            "n_outside_domain": 0,
+            "predicted_p_activity_max": 7.448,
+            "predicted_p_activity_median": 6.692,
+            "gate_failure_counts": {}
+          },
+          "notes": "gates: Lipinski, QED, PAINS; Tanimoto applicability domain"
+        }
+      ]
+    }
+  ]
+}

@@ -5,8 +5,11 @@ data/external/*
 !data/**/.gitkeep
 !data/sample/
 
-results/*
-!results/.gitkeep
+# Results: the figures and headline metrics ARE committed, so the README
+# renders and a reader can see what the pipeline produced without running it.
+# Only the bulky, regenerable artefacts are ignored.
+results/predictions.csv
+results/**/*.tmp
 
 models/*
 !models/.gitkeep
